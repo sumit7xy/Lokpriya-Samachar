@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profileExists() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function role() { return profileExists() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : ''; }
+    function hasRole(roles) { return profileExists() && role() in roles; }
+    function editorial() { return hasRole(['super_admin', 'admin', 'editor', 'journalist', 'reporter']); }
+    function canManage() { return hasRole(['super_admin', 'admin', 'editor']); }
+
+    match /articles/{articleId} {
+      allow read: if resource.data.status == 'published' || editorial();
+      allow create: if editorial() && request.resource.data.authorId == request.auth.uid;
+      allow update: if canManage() || (editorial() && resource.data.authorId == request.auth.uid && request.resource.data.authorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titleEn','titleHi','excerptEn','excerptHi','bodyEn','bodyHi','category','imageUrl','videoUrl','type','updatedAt']));
+      allow delete: if canManage();
+    }
+    match /comments/{commentId} {
+      allow read: if resource.data.status == 'approved' || editorial();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid && request.resource.data.status == 'pending';
+      allow update, delete: if canManage();
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || canManage());
+      // Self-registration can create a profile, but cannot assign privileged fields or roles.
+      allow create: if signedIn() && request.auth.uid == userId && !request.resource.data.keys().hasAny(['role', 'isAdmin', 'permissions']);
+      allow update: if signedIn() && request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin', 'permissions']);
+      allow delete: if canManage();
+    }
+    match /epapers/{paperId} {
+      allow read: if resource.data.status == 'published' || editorial();
+      allow create, update, delete: if editorial();
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
