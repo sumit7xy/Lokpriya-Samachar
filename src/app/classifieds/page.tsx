@@ -1,0 +1,2 @@
+"use client";
+export default function Classifieds(){return <div className="page-shell narrow-page"><p className="eyebrow">COMMUNITY MARKETPLACE</p><h1 className="page-title">Classifieds</h1><p className="page-intro">A place for local opportunities, services and announcements.</p><div className="plan-card"><h2>Post a classified</h2><p>Classified listing submission, moderation, payment and expiry controls will be connected in a later release.</p><button className="subscribe-button" disabled>Classified submissions not enabled</button></div></div>}
